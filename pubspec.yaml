@@ -1,0 +1,48 @@
+name: jk_toast_message
+description: "Toast dạng viên thuốc (pill) kiểu glass / Liquid Glass vẽ native bằng SwiftUI (iOS) và Jetpack Compose (Android), giống toast của Instagram."
+version: 1.0.0
+homepage: https://github.com/MrTuyennn/jk_toast_message
+repository: https://github.com/MrTuyennn/jk_toast_message
+issue_tracker: https://github.com/MrTuyennn/jk_toast_message/issues
+
+screenshots:
+  - description: iOS 26 - Liquid Glass (light)
+    path: screenshots/ios26_liquid_glass_light.png
+  - description: iOS 26 - Liquid Glass (dark)
+    path: screenshots/ios26_liquid_glass_dark.png
+  - description: iOS 18 - hand-built glass (light)
+    path: screenshots/ios18_glass_light.png
+  - description: iOS 18 - hand-built glass (dark)
+    path: screenshots/ios18_glass_dark.png
+  - description: Android API 37 (light)
+    path: screenshots/android_api37_light.png
+  - description: Android API 37 (dark)
+    path: screenshots/android_api37_dark.png
+  - description: Press state (iOS 26)
+    path: screenshots/ios26_press.png
+  - description: Drag down (iOS 26)
+    path: screenshots/ios26_drag_down.png
+  - description: Drag sideways (Android API 28)
+    path: screenshots/android_api28_drag_side.png
+
+environment:
+  sdk: ^3.13.1
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.juncook.jk_toast_message
+        pluginClass: JkToastMessagePlugin
+      ios:
+        pluginClass: JkToastMessagePlugin
