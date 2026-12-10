@@ -1,3 +1,11 @@
+## 1.0.1
+
+* `position: PillToastPosition.center`: hiện toast giữa màn hình, chỉ để xem — không nhận chạm / gesture,
+  touch lọt xuống Flutter, tự đóng khi hết `duration`.
+* `icon` / `iconColor`: thêm icon (`IconData`) bên trái nội dung.
+* Sửa lỗi Android: gọi `show()` ngay sau khi toast trước vừa đóng làm toast không hiện, Future không bao giờ
+  hoàn thành và các toast sau đó bị kẹt theo.
+
 ## 1.0.0
 
 Bản đầu tiên.

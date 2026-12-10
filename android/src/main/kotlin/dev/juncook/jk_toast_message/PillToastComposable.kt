@@ -70,6 +70,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -100,12 +102,16 @@ internal fun PillToastHost(ctrl: PillToastController, ui: PillUiState) {
     val style = ctrl.style
     val topInset = with(LocalDensity.current) { ui.topInsetPx.toDp() }
 
-    // Padding trên = inset + 4dp; padding dưới chừa chỗ cho bóng đổ (vùng trống này
+    // Ở giữa: ComposeView được canh giữa theo chiều dọc, padding đều hai phía.
+    // Ở đỉnh: padding trên = inset + 4dp; padding dưới chừa chỗ cho bóng đổ (vùng trống này
     // không có pointerInput nên touch rơi xuống Flutter).
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = topInset + style.topMargin, bottom = style.shadowRoom),
+            .padding(
+                top = if (content.centered) style.shadowRoom else topInset + style.topMargin,
+                bottom = style.shadowRoom,
+            ),
         contentAlignment = Alignment.TopCenter,
     ) {
         val maxPillWidth = maxWidth - style.edgeMargin * 2
@@ -178,7 +184,13 @@ private fun PillToastBody(
         label = "pillPressHighlight",
     )
 
+    // Một session không đổi vị trí (đổi vị trí thì controller dựng session mới).
+    val centered = remember { content.centered }
+    // Vị trí layout của pill trong window (chỉ cần đo khi ở giữa).
+    var measuredTopPx by remember { mutableFloatStateOf(0f) }
+
     // Vào: nhô ra từ đỉnh, scale 0.6 -> 1, translateY -24 -> 0, spring hơi nảy.
+    // Ở giữa: chỉ phóng nhẹ 0.85 -> 1 + fade.
     LaunchedEffect(Unit) {
         appear.animateTo(1f, spring(dampingRatio = 0.66f, stiffness = 380f))
     }
@@ -229,8 +241,10 @@ private fun PillToastBody(
         }
     }
 
-    val appearOffsetPx = with(density) { (-24).dp.toPx() }
-    val scaleProvider = { (0.6f + 0.4f * appear.value) * pressScale.value * bounce.value }
+    val appearOffsetPx = if (centered) 0f else with(density) { (-24).dp.toPx() }
+    val startScale = if (centered) 0.85f else 0.6f
+    val anchorY = if (centered) 0.5f else 0f
+    val scaleProvider = { (startScale + (1f - startScale) * appear.value) * pressScale.value * bounce.value }
     val translationProvider = { Offset(motion.dragX, motion.dragY + appearOffsetPx * (1f - appear.value)) }
 
     val spokenText = content.spokenText
@@ -238,14 +252,19 @@ private fun PillToastBody(
 
     Box(
         modifier = Modifier
+            // Đứng TRƯỚC graphicsLayer nên không bị ảnh hưởng bởi animation.
+            .onGloballyPositioned { measuredTopPx = it.positionInWindow().y }
             // pointerInput đứng TRƯỚC graphicsLayer: vùng nhận touch không bị dịch/scale theo
-            // animation nên vị trí local luôn ổn định.
-            .pillGestures(ctrl, ui, motion, scope, rootWidthPx)
+            // animation nên vị trí local luôn ổn định. Toast ở giữa không gắn pointerInput
+            // nên touch rơi thẳng xuống Flutter.
+            .then(
+                if (centered) Modifier else Modifier.pillGestures(ctrl, ui, motion, scope, rootWidthPx),
+            )
             .graphicsLayer {
                 val s = scaleProvider()
                 scaleX = s
                 scaleY = s
-                transformOrigin = TransformOrigin(0.5f, 0f) // anchor top-center
+                transformOrigin = TransformOrigin(0.5f, anchorY)
                 val t = translationProvider()
                 translationX = t.x
                 translationY = t.y
@@ -264,11 +283,13 @@ private fun PillToastBody(
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = spokenText
-                role = Role.Button
-                onClick { ctrl.onTap(); true }
-                customActions = listOf(
-                    CustomAccessibilityAction(dismissLabel) { ctrl.onAccessibilityDismiss(); true },
-                )
+                if (!centered) {
+                    role = Role.Button
+                    onClick { ctrl.onTap(); true }
+                    customActions = listOf(
+                        CustomAccessibilityAction(dismissLabel) { ctrl.onAccessibilityDismiss(); true },
+                    )
+                }
             },
     ) {
         GlassBackground(
@@ -279,7 +300,12 @@ private fun PillToastBody(
             pressHighlight = { pressHighlight.value },
             scale = scaleProvider,
             translation = translationProvider,
-            layoutTopPx = with(density) { ui.topInsetPx + style.topMargin.toPx() },
+            layoutTopPx = if (centered) {
+                measuredTopPx
+            } else {
+                with(density) { ui.topInsetPx + style.topMargin.toPx() }
+            },
+            anchorY = anchorY,
             rootWidthPx = rootWidthPx,
         )
 
@@ -488,6 +514,7 @@ private fun BoxScope.GlassBackground(
     scale: () -> Float,
     translation: () -> Offset,
     layoutTopPx: Float,
+    anchorY: Float,
     rootWidthPx: Int,
 ) {
     val tint = if (dark) style.tintDark else style.tintLight
@@ -507,6 +534,7 @@ private fun BoxScope.GlassBackground(
                 scale = scale,
                 translation = translation,
                 layoutTopPx = layoutTopPx,
+                anchorY = anchorY,
                 rootWidthPx = rootWidthPx,
             )
         }
@@ -589,6 +617,7 @@ private fun BoxScope.BackdropLayer(
     scale: () -> Float,
     translation: () -> Offset,
     layoutTopPx: Float,
+    anchorY: Float,
     rootWidthPx: Int,
 ) {
     val density = LocalDensity.current
@@ -623,7 +652,7 @@ private fun BoxScope.BackdropLayer(
                 val pillWidth = size.width - overscan * 2f
                 val layoutLeft = (rootWidthPx - pillWidth) / 2f
                 val originX = pillWidth / 2f
-                val originY = 0f
+                val originY = (size.height - overscan * 2f) * anchorY
                 val kx = layoutLeft + t.x + originX
                 val ky = layoutTopPx + t.y + originY
 
@@ -665,6 +694,14 @@ private fun PillRow(content: PillContent, style: GlassStyle, dark: Boolean) {
     ) {
         if (content.hasAvatar) {
             Avatar(content, style)
+            Spacer(Modifier.width(style.avatarSpacing))
+        } else if (content.icon != null) {
+            Image(
+                bitmap = content.icon,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(content.iconColor?.let { Color(it) } ?: textColor),
+                modifier = Modifier.size(style.iconSize),
+            )
             Spacer(Modifier.width(style.avatarSpacing))
         }
         Column(

@@ -16,12 +16,19 @@ enum PillToastThemeOption: String {
     }
 }
 
+enum PillToastPositionOption: String {
+    case top, center
+}
+
 struct PillToastContent {
     let id: Int
     let message: String
     let subtitle: String?
     var avatar: UIImage?
     let avatarURL: URL?
+    let icon: UIImage?
+    let iconColor: Color?
+    let position: PillToastPositionOption
     let duration: TimeInterval
     let haptic: Bool
     let dismissOnTap: Bool
@@ -29,6 +36,19 @@ struct PillToastContent {
     let dismissLabel: String
 
     var hasAvatar: Bool { avatar != nil || avatarURL != nil }
+
+    /// Toast ở giữa chỉ để hiển thị, không nhận touch.
+    var isInteractive: Bool { position == .top }
+
+    static func color(argb: Int64) -> Color {
+        Color(
+            .sRGB,
+            red: Double((argb >> 16) & 0xFF) / 255,
+            green: Double((argb >> 8) & 0xFF) / 255,
+            blue: Double(argb & 0xFF) / 255,
+            opacity: Double((argb >> 24) & 0xFF) / 255
+        )
+    }
 
     var accessibilityText: String {
         if let subtitle = subtitle, !subtitle.isEmpty { return "\(message). \(subtitle)" }
@@ -139,6 +159,10 @@ final class PillToastController: ObservableObject {
             // Đang chạy animation đóng: xếp hàng, chỉ giữ 1 pending.
             if let old = pending { emit("dismissed", old.id, "replaced") }
             pending = new
+        } else if content?.position != new.position {
+            // Đổi vị trí: không thay tại chỗ, dựng toast mới ở vị trí mới.
+            if let old = content { emit("dismissed", old.id, "replaced") }
+            present(new)
         } else {
             replace(with: new)
         }
@@ -168,7 +192,7 @@ final class PillToastController: ObservableObject {
     // MARK: Hit test
 
     func hitRect(in window: UIWindow) -> CGRect {
-        guard content != nil, pillSize != .zero else { return .null }
+        guard content?.isInteractive == true, pillSize != .zero else { return .null }
         // Khung pill = size đo bằng GeometryReader + safe area + top padding, nới thêm 8pt.
         let rect = CGRect(
             x: (window.bounds.width - pillSize.width) / 2,

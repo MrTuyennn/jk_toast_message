@@ -24,6 +24,7 @@ data class GlassStyle(
     val horizontalPadding: Dp = 22.dp,
     val avatarSize: Dp = 32.dp,
     val avatarSpacing: Dp = 12.dp,
+    val iconSize: Dp = 24.dp,
     /** Khoảng cách từ mép dưới status bar / cutout tới đỉnh pill. */
     val topMargin: Dp = 4.dp,
     /** Lề tối thiểu hai bên màn hình. */

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jk_toast_message/jk_toast_message.dart';
@@ -61,6 +62,8 @@ void main() {
     expect(args['haptic'], isTrue);
     expect(args['dismissOnTap'], isTrue);
     expect(args['liveBackdrop'], isTrue);
+    expect(args['position'], 'top');
+    expect(args['iconBytes'], isNull);
 
     await _sendEvent(<String, Object?>{
       'type': 'dismissed',
@@ -101,6 +104,35 @@ void main() {
     });
     expect(await first, PillToastDismissReason.replaced);
     expect(await second, PillToastDismissReason.timeout);
+  });
+
+  test('icon và position center được gửi xuống native', () async {
+    PillToast.show(
+      'x',
+      icon: Icons.check,
+      iconColor: const Color(0xFF00FF00),
+      position: PillToastPosition.center,
+    );
+    // Gọi ngay sau, khi icon còn đang vẽ: thứ tự phải được giữ.
+    PillToast.show('y');
+    await PillToast.dismiss();
+
+    expect(
+      calls.map((MethodCall c) => c.method),
+      <String>['show', 'show', 'dismiss'],
+    );
+    final Map<Object?, Object?> args =
+        calls.first.arguments as Map<Object?, Object?>;
+    expect(args['message'], 'x');
+    expect(args['position'], 'center');
+    expect(args['iconColor'], 0xFF00FF00);
+    expect(args['iconBytes'], isA<Uint8List>());
+  });
+
+  test('có avatar thì không gửi icon', () async {
+    PillToast.show('x', icon: Icons.check, avatarUrl: 'https://a/b.png');
+    await Future<void>.delayed(Duration.zero);
+    expect((calls.single.arguments as Map<Object?, Object?>)['iconBytes'], isNull);
   });
 
   test('dismiss gọi native', () async {

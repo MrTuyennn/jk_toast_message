@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Ảnh chụp vùng đầu màn hình của Flutter, đã thu nhỏ.
+ * Ảnh chụp một dải ngang màn hình của Flutter (quanh vị trí pill), đã thu nhỏ.
  *
  * [bitmap] là bản thu nhỏ của vùng cửa sổ có góc trên-trái ở
  * ([originX], [originY]) và kích thước [width] x [height] (đều là px của window).
@@ -52,6 +52,7 @@ internal class BackdropCapturer(private val handler: Handler) {
 
     fun capture(
         decorView: View,
+        regionTopPx: Int,
         regionBottomPx: Int,
         divisor: Int,
         callback: (BackdropOutcome) -> Unit,
@@ -65,10 +66,13 @@ internal class BackdropCapturer(private val handler: Handler) {
         val location = IntArray(2)
         target.getLocationInWindow(location)
         val originX = location[0]
-        val originY = location[1]
+        val viewTop = location[1]
 
         val srcWidth = target.width
-        val srcHeight = min(target.height, regionBottomPx - originY)
+        // Mép trên / dưới của vùng chụp, tính trong toạ độ của view.
+        val srcTop = (regionTopPx - viewTop).coerceIn(0, target.height)
+        val srcHeight = min(target.height, regionBottomPx - viewTop) - srcTop
+        val originY = viewTop + srcTop
         if (srcHeight <= 0) {
             callback(BackdropOutcome.Failed)
             return
@@ -106,7 +110,7 @@ internal class BackdropCapturer(private val handler: Handler) {
                 try {
                     PixelCopy.request(
                         target,
-                        Rect(0, 0, srcWidth, srcHeight),
+                        Rect(0, srcTop, srcWidth, srcTop + srcHeight),
                         bitmap,
                         { result ->
                             if (result == PixelCopy.SUCCESS) {
@@ -130,15 +134,16 @@ internal class BackdropCapturer(private val handler: Handler) {
                     return
                 }
                 // TextureView.getBitmap(dest) scale TOÀN BỘ texture vào dest, nên lấy
-                // cả view ở 1/divisor rồi cắt phần đầu.
+                // cả view ở 1/divisor rồi cắt dải cần dùng.
                 val fullWidth = max(1, target.width / safeDivisor)
                 val fullHeight = max(1, target.height / safeDivisor)
                 var full: Bitmap? = null
                 try {
                     full = Bitmap.createBitmap(fullWidth, fullHeight, Bitmap.Config.ARGB_8888)
                     target.getBitmap(full)
-                    val cropHeight = min(fullHeight, max(1, bitmapHeight))
-                    val cropped = Bitmap.createBitmap(full, 0, 0, fullWidth, cropHeight)
+                    val cropTop = (srcTop / safeDivisor).coerceIn(0, fullHeight - 1)
+                    val cropHeight = min(fullHeight - cropTop, bitmapHeight)
+                    val cropped = Bitmap.createBitmap(full, 0, cropTop, fullWidth, cropHeight)
                     if (cropped !== full) full.recycle()
                     finish(cropped)
                 } catch (_: Throwable) {

@@ -64,6 +64,12 @@ public class JkToastMessagePlugin: NSObject, FlutterPlugin {
             avatarURL = url
         }
 
+        var icon: UIImage?
+        if let typed = args["iconBytes"] as? FlutterStandardTypedData {
+            icon = UIImage(data: typed.data)?.withRenderingMode(.alwaysTemplate)
+        }
+        let iconColor = (args["iconColor"] as? NSNumber).map { PillToastContent.color(argb: $0.int64Value) }
+
         let durationMs = (args["durationMs"] as? NSNumber)?.doubleValue ?? 2500
         let subtitle = args["subtitle"] as? String
 
@@ -73,6 +79,9 @@ public class JkToastMessagePlugin: NSObject, FlutterPlugin {
             subtitle: (subtitle?.isEmpty ?? true) ? nil : subtitle,
             avatar: avatar,
             avatarURL: avatarURL,
+            icon: icon,
+            iconColor: iconColor,
+            position: PillToastPositionOption(rawValue: (args["position"] as? String) ?? "top") ?? .top,
             duration: durationMs / 1000,
             haptic: (args["haptic"] as? Bool) ?? true,
             dismissOnTap: (args["dismissOnTap"] as? Bool) ?? true,

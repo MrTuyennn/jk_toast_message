@@ -19,6 +19,7 @@ struct GlassStyle {
     var horizontalPadding: CGFloat = 22
     var avatarSize: CGFloat = 32
     var avatarSpacing: CGFloat = 12
+    var iconSize: CGFloat = 24
     /// Khoảng cách từ safe area top tới đỉnh pill.
     var topPadding: CGFloat = 4
     /// Lề tối thiểu hai bên màn hình.
@@ -190,16 +191,16 @@ private struct OuterShadow: View {
 extension View {
     /// Áp glass cho pill: Liquid Glass thật trên iOS 26+, còn lại dựng theo công thức chung.
     @ViewBuilder
-    func pillGlass(style: GlassStyle, isDark: Bool, isPressed: Bool) -> some View {
+    func pillGlass(style: GlassStyle, isDark: Bool, isPressed: Bool, interactive: Bool) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
             if isDark {
                 self.glassEffect(
-                    .regular.tint(Color.black.opacity(style.liquidDarkTint)).interactive(),
+                    .regular.tint(Color.black.opacity(style.liquidDarkTint)).interactive(interactive),
                     in: .capsule
                 )
             } else {
-                self.glassEffect(.regular.interactive(), in: .capsule)
+                self.glassEffect(.regular.interactive(interactive), in: .capsule)
             }
         } else {
             self.background(GlassCapsuleBackground(style: style, isDark: isDark, isPressed: isPressed))

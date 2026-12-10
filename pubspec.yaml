@@ -1,6 +1,6 @@
 name: jk_toast_message
 description: "Toast dạng viên thuốc (pill) kiểu glass / Liquid Glass vẽ native bằng SwiftUI (iOS) và Jetpack Compose (Android), giống toast của Instagram."
-version: 1.0.0
+version: 1.0.1
 homepage: https://github.com/MrTuyennn/jk_toast_message
 repository: https://github.com/MrTuyennn/jk_toast_message
 issue_tracker: https://github.com/MrTuyennn/jk_toast_message/issues
@@ -24,6 +24,8 @@ screenshots:
     path: screenshots/ios26_drag_down.png
   - description: Drag sideways (Android API 28)
     path: screenshots/android_api28_drag_side.png
+  - description: Centered toast with icon (iOS 26)
+    path: screenshots/ios26_icon_center.png
 
 environment:
   sdk: ^3.13.1

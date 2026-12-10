@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'jk_toast_message'
-  s.version          = '1.0.0'
+  s.version          = '1.0.1'
   s.summary          = 'Pill-shaped glass toast drawn natively with SwiftUI.'
   s.description      = <<-DESC
 Pill-shaped toast (Instagram style) drawn natively with SwiftUI. Uses real Liquid Glass on iOS 26+

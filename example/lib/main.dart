@@ -115,6 +115,9 @@ class _ExamplePageState extends State<ExamplePage> {
     String? avatarUrl,
     Duration duration = const Duration(milliseconds: 2500),
     bool dismissOnTap = true,
+    IconData? icon,
+    Color? iconColor,
+    PillToastPosition position = PillToastPosition.top,
   }) async {
     _addLog('show("$message")');
     final PillToastDismissReason reason = await PillToast.show(
@@ -122,6 +125,9 @@ class _ExamplePageState extends State<ExamplePage> {
       subtitle: subtitle,
       avatarBytes: avatarBytes,
       avatarUrl: avatarUrl,
+      icon: icon,
+      iconColor: iconColor,
+      position: position,
       duration: duration,
       dismissOnTap: dismissOnTap,
       liveBackdrop: _liveBackdrop,
@@ -213,6 +219,24 @@ class _ExamplePageState extends State<ExamplePage> {
                         ),
                         icon: const Icon(Icons.touch_app_outlined),
                         label: const Text('dismissOnTap=false'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _showToast(
+                          'Đã lưu thành công',
+                          icon: Icons.check_circle,
+                          iconColor: Colors.green,
+                        ),
+                        icon: const Icon(Icons.check_circle),
+                        label: const Text('Có icon'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _showToast(
+                          'Toast ở giữa',
+                          icon: Icons.info_outline,
+                          position: PillToastPosition.center,
+                        ),
+                        icon: const Icon(Icons.center_focus_strong),
+                        label: const Text('Ở giữa'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () {

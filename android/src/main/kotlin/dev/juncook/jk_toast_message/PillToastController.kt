@@ -18,10 +18,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -57,6 +59,11 @@ internal class PillContent(
     val subtitle: String?,
     val avatarBytes: ByteArray?,
     val avatarUrl: String?,
+    iconBytes: ByteArray?,
+    /** ARGB; `null` = cùng màu chữ. */
+    val iconColor: Int?,
+    /** Hiện giữa màn hình, chỉ để xem (không gesture). */
+    val centered: Boolean,
     val durationMs: Long,
     val haptic: Boolean,
     val dismissOnTap: Boolean,
@@ -67,6 +74,10 @@ internal class PillContent(
     /** Avatar đã decode (quan sát được để Compose tự recompose khi tải xong). */
     var avatar by mutableStateOf<ImageBitmap?>(null)
     var avatarJob: Job? = null
+
+    /** PNG nhỏ (96px) nên decode ngay. */
+    val icon: ImageBitmap? =
+        iconBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
 
     val hasAvatar: Boolean get() = avatarBytes != null || avatarUrl != null
 
@@ -176,6 +187,15 @@ internal class PillToastController(
                 pending?.let { emit("dismissed", it.id, "replaced") }
                 pending = content
             }
+            ui.content?.centered != content.centered -> {
+                // Đổi vị trí: không thay tại chỗ, dựng toast mới ở vị trí mới.
+                ui.content?.let {
+                    it.avatarJob?.cancel()
+                    emit("dismissed", it.id, "replaced")
+                }
+                handler.removeCallbacks(refreshRunnable)
+                present(content)
+            }
             else -> replace(content)
         }
     }
@@ -241,7 +261,7 @@ internal class PillToastController(
 
     private fun present(content: PillContent) {
         val act = activity ?: return
-        ensureView(act)
+        ensureView(act, content.centered)
 
         releaseBackdrop()
         ui.replaceTick = 0
@@ -350,9 +370,17 @@ internal class PillToastController(
     // View
     // ------------------------------------------------------------------
 
-    private fun ensureView(act: Activity) {
+    private fun layoutParams(centered: Boolean) = FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        if (centered) Gravity.CENTER_VERTICAL else Gravity.TOP,
+    )
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun ensureView(act: Activity, centered: Boolean) {
         val existing = composeView
         if (existing != null && existing.isAttachedToWindow) {
+            existing.layoutParams = layoutParams(centered)
             updateInsets(ViewCompat.getRootWindowInsets(act.window.decorView))
             return
         }
@@ -366,6 +394,12 @@ internal class PillToastController(
         view.setViewTreeLifecycleOwner(owner)
         view.setViewTreeSavedStateRegistryOwner(owner)
         view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+        // Recomposer RIÊNG cho view này, huỷ cùng owner. Không dùng recomposer chung của
+        // cửa sổ: nó được cache trên decorView, nên `show()` ngay sau khi toast trước
+        // đóng sẽ nhận lại recomposer đã huỷ => toast không vẽ và không bao giờ đóng.
+        view.setParentCompositionContext(
+            view.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle),
+        )
 
         // Compose lấy recomposer theo "root" của cửa sổ (decorView, vì view không nằm
         // dưới android.R.id.content). FlutterActivity không set owner cho decorView
@@ -384,14 +418,7 @@ internal class PillToastController(
         }
         view.setContent { PillToastHost(this, ui) }
 
-        decor.addView(
-            view,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP,
-            ),
-        )
+        decor.addView(view, layoutParams(centered))
         composeView = view
         lifecycleOwner = owner
         updateInsets(ViewCompat.getRootWindowInsets(decor))
@@ -453,10 +480,21 @@ internal class PillToastController(
         val generation = ++captureGeneration
         capturing = true
 
-        val regionBottom = ui.topInsetPx +
-            dp(style.topMargin.value + style.backdropAssumedPillHeight.value + style.backdropExtraHeight.value)
+        // Chỉ chụp dải màn hình quanh vị trí pill.
+        val regionTop: Int
+        val regionBottom: Int
+        if (ui.content?.centered == true) {
+            val middle = act.window.decorView.height / 2
+            val half = dp(style.backdropAssumedPillHeight.value)
+            regionTop = middle - half
+            regionBottom = middle + half
+        } else {
+            regionTop = 0
+            regionBottom = ui.topInsetPx +
+                dp(style.topMargin.value + style.backdropAssumedPillHeight.value + style.backdropExtraHeight.value)
+        }
 
-        capturer.capture(act.window.decorView, regionBottom, style.backdropDivisor) { outcome ->
+        capturer.capture(act.window.decorView, regionTop, regionBottom, style.backdropDivisor) { outcome ->
             if (generation != captureGeneration) {
                 // Có yêu cầu mới hơn, bỏ kết quả này.
                 (outcome as? BackdropOutcome.Ok)?.snapshot?.bitmap?.recycle()

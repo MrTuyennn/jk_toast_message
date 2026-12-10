@@ -7,7 +7,7 @@ struct PillToastView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .top) {
+            ZStack(alignment: alignment) {
                 if let content = controller.content {
                     PillBody(
                         controller: controller,
@@ -18,10 +18,14 @@ struct PillToastView: View {
                     .id(controller.session)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         }
         // Dynamic Type, giới hạn tới xxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var alignment: Alignment {
+        controller.content?.position == .center ? .center : .top
     }
 }
 
@@ -44,6 +48,8 @@ private struct PillBody: View {
     private var style: GlassStyle { controller.style }
     private var isDark: Bool { colorScheme == .dark }
     private let isLiquid = GlassSupport.isLiquidGlass
+    private var isCenter: Bool { content.position == .center }
+    private var anchor: UnitPoint { isCenter ? .center : .top }
 
     var body: some View {
         PillRow(content: content, style: style, isDark: isDark)
@@ -71,7 +77,12 @@ private struct PillBody: View {
                     )
             )
             .onPreferenceChange(NaturalWidthKey.self) { naturalWidth = $0 }
-            .pillGlass(style: style, isDark: isDark, isPressed: controller.isPressed)
+            .pillGlass(
+                style: style,
+                isDark: isDark,
+                isPressed: controller.isPressed,
+                interactive: content.isInteractive
+            )
             // Đo kích thước TRƯỚC khi scale/offset để window biết khung pill.
             .background(
                 GeometryReader { proxy in
@@ -81,7 +92,8 @@ private struct PillBody: View {
                 }
             )
             .contentShape(Capsule())
-            .gesture(dragGesture)
+            // Toast ở giữa không gắn gesture.
+            .gesture(dragGesture, including: content.isInteractive ? .all : .none)
             .onChange(of: touching) { isTouching in
                 // Gesture bị cancel (không có onEnded): trả toast về trạng thái bình thường.
                 // Hoãn 1 lượt runloop để `onEnded` (nếu có) luôn chạy trước.
@@ -90,22 +102,21 @@ private struct PillBody: View {
                 }
             }
             // Co về 0.96 khi chạm. Liquid Glass `.interactive()` đã tự co giãn nên không scale thêm.
-            .scaleEffect(pressScale, anchor: .top)
+            .scaleEffect(pressScale, anchor: anchor)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: controller.isPressed)
-            .scaleEffect(enterScale * controller.bounce, anchor: .top)
+            .scaleEffect(enterScale * controller.bounce, anchor: anchor)
             .offset(
                 x: controller.dragOffset.width,
                 y: controller.dragOffset.height + enterOffset
             )
             .opacity(totalOpacity)
-            .padding(.top, style.topPadding)
+            .padding(.top, isCenter ? 0 : style.topPadding)
             .onAppear { controller.viewDidAppear(reduceMotion: reduceMotion) }
-            // Accessibility: gộp thành 1 element, trait button, default action = tap.
+            .allowsHitTesting(content.isInteractive)
+            // Accessibility: gộp thành 1 element; toast ở đỉnh có thêm trait button và action.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(content.accessibilityText))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default) { controller.accessibilityTap() }
-            .accessibilityAction(named: Text(content.dismissLabel)) { controller.accessibilityDismiss() }
+            .modifier(PillAccessibilityActions(controller: controller, content: content))
     }
 
     // MARK: Animation values
@@ -114,15 +125,15 @@ private struct PillBody: View {
         (controller.isPressed && !isLiquid) ? style.pressedScale : 1
     }
 
-    /// Vào: scale 0.6 -> 1 (anchor top-center). Reduce Motion: chỉ fade.
+    /// Vào: scale 0.6 -> 1 (ở giữa: 0.85 -> 1). Reduce Motion: chỉ fade.
     private var enterScale: CGFloat {
         if reduceMotion { return 1 }
-        return controller.appeared ? 1 : 0.6
+        return controller.appeared ? 1 : (isCenter ? 0.85 : 0.6)
     }
 
-    /// Vào: translateY -24 -> 0.
+    /// Vào: translateY -24 -> 0 (chỉ toast ở đỉnh).
     private var enterOffset: CGFloat {
-        if reduceMotion { return 0 }
+        if reduceMotion || isCenter { return 0 }
         return controller.appeared ? 0 : -24
     }
 
@@ -154,6 +165,23 @@ private struct PillBody: View {
     }
 }
 
+private struct PillAccessibilityActions: ViewModifier {
+    let controller: PillToastController
+    let content: PillToastContent
+
+    @ViewBuilder
+    func body(content view: Content) -> some View {
+        if content.isInteractive {
+            view
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default) { controller.accessibilityTap() }
+                .accessibilityAction(named: Text(content.dismissLabel)) { controller.accessibilityDismiss() }
+        } else {
+            view
+        }
+    }
+}
+
 private struct PillRow: View {
     let content: PillToastContent
     let style: GlassStyle
@@ -168,6 +196,12 @@ private struct PillRow: View {
         HStack(spacing: style.avatarSpacing) {
             if content.hasAvatar {
                 AvatarView(image: content.avatar, size: style.avatarSize)
+            } else if let icon = content.icon {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: style.iconSize, height: style.iconSize)
+                    .foregroundColor(content.iconColor ?? textColor)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(content.message)

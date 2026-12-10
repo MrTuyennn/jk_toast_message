@@ -24,14 +24,21 @@ Chụp từ `example/` trên simulator/emulator thật (nền gradient nhiều m
 | --- | --- | --- |
 | ![Press](screenshots/ios26_press.png) | ![Drag down](screenshots/ios26_drag_down.png) | ![Drag side](screenshots/android_api28_drag_side.png) |
 
-> Khi publish lên pub.dev, thêm `repository:` vào `pubspec.yaml` để các ảnh trong README (đường dẫn tương đối)
-> được hiển thị. Các ảnh này cũng được khai báo trong mục `screenshots:` của `pubspec.yaml`.
+### Icon và vị trí giữa màn hình (1.0.1)
+
+| iOS 26 — icon, ở đỉnh | iOS 26 — icon, ở giữa |
+| --- | --- |
+| ![iOS icon top](screenshots/ios26_icon_top.png) | ![iOS icon center](screenshots/ios26_icon_center.png) |
+
+| Android API 28 — icon, ở đỉnh | Android API 28 — icon, ở giữa |
+| --- | --- |
+| ![Android icon top](screenshots/android_api28_icon_top.png) | ![Android icon center](screenshots/android_api28_icon_center.png) |
 
 ## Cài đặt
 
 ```yaml
 dependencies:
-  jk_toast_message: ^1.0.0
+  jk_toast_message: ^1.0.1
 ```
 
 Hoặc lấy trực tiếp từ git:
@@ -40,8 +47,7 @@ Hoặc lấy trực tiếp từ git:
 dependencies:
   jk_toast_message:
     git:
-      url: <link-git>
-      ref: v1.0.0
+      url: https://github.com/MrTuyennn/jk_toast_message.git
 ```
 
 | Nền tảng | Yêu cầu |
@@ -57,6 +63,9 @@ final reason = await PillToast.show(
   subtitle: 'Instagram',            // tuỳ chọn
   avatarBytes: bytes,               // ưu tiên hơn avatarUrl
   avatarUrl: 'https://…/a.png',
+  icon: Icons.check_circle,         // tuỳ chọn; có avatar thì avatar được ưu tiên
+  iconColor: Colors.green,          // mặc định cùng màu chữ
+  position: PillToastPosition.top,  // top | center
   duration: const Duration(milliseconds: 2500),
   haptic: true,
   dismissOnTap: true,
@@ -78,7 +87,25 @@ await PillToast.dismiss();
 - `unavailable`: không có activity/scene, plugin chưa đăng ký (web, desktop, test) hoặc lỗi platform.
 - VoiceOver/TalkBack bật: thời gian hiển thị tăng (iOS: x2, tối thiểu 5s; Android: `getRecommendedTimeoutMillis`).
 
+## Toast ở giữa màn hình
+
+```dart
+PillToast.show(
+  'Đã lưu thành công',
+  icon: Icons.check_circle,
+  position: PillToastPosition.center,
+);
+```
+
+Toast ở giữa chỉ để hiển thị: không có gesture, không chặn touch, `dismissOnTap` / `onTap` / `onLongPress`
+không có tác dụng. Đóng khi hết `duration` hoặc khi gọi `PillToast.dismiss()`. Nếu đang có toast ở vị trí khác,
+toast mới thay thế ngay (toast cũ trả về `replaced`).
+
+Dùng `Icons.*` cần `uses-material-design: true` trong `pubspec.yaml` của app.
+
 ## Gesture
+
+Áp dụng cho `PillToastPosition.top`.
 
 Chỉ có MỘT gesture handler trên mỗi nền tảng (không ghép nhiều detector nên không conflict).
 
@@ -148,6 +175,15 @@ và chạm nút Flutter nằm ngoài pill khi toast đang hiện (touch lọt xu
 | Android API 37 | `RenderEffect` | Đạt tất cả |
 | Android API 28 (SurfaceView) | stack blur | Đạt tất cả |
 | Android API 28 (TextureView, `background_mode=transparent`) | stack blur | show / vuốt / tap đạt |
+
+Bản 1.0.1 (icon, toast ở giữa):
+
+| Nền tảng | Đã kiểm tra |
+| --- | --- |
+| Android API 28 emulator (chạm thật bằng `adb input`) | timeout, tap, vuốt lên / ngang, `dismiss()`, chạm xuyên qua toast ở giữa, đổi vị trí, `show()` liên tiếp |
+| iOS 26.0 và 18.6 simulator (script tự động) | timeout, `dismiss()`, đổi vị trí; chưa thử chạm trên 1.0.1 |
+
+Toast ở giữa chưa kiểm tra trên Android API 31+ (nhánh `RenderEffect`).
 
 Chưa kiểm tra: máy thật, Android 12–14 (API 31–34, chỉ suy ra từ API 28/37), tablet / xoay màn hình,
 VoiceOver / TalkBack, VoiceOver bật làm tăng thời gian hiển thị.
